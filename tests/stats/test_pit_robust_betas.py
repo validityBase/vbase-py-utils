@@ -53,6 +53,43 @@ class _PanelFixture(unittest.TestCase):
 class TestPitRobustBetas(_PanelFixture):
     """Unit tests for the pit_robust_betas function."""
 
+    def test_legacy_positional_arguments(self):
+        """The original positional slots through n_jobs must keep their meaning."""
+        dates = self.dates[::10]
+        positional = pit_robust_betas(
+            self.df_asset_rets,
+            self.df_fact_rets,
+            63,
+            None,
+            20,
+            False,
+            True,
+            dates,
+            False,
+            1,
+        )
+        named = pit_robust_betas(
+            self.df_asset_rets,
+            self.df_fact_rets,
+            half_life=63,
+            min_timestamps=20,
+            fill_missing_betas=True,
+            rebalance_time_index=dates,
+            n_jobs=1,
+            parallel_axis="date",
+        )
+        self.assertEqual(positional.keys(), named.keys())
+        for key, expected in named.items():
+            with self.subTest(result=key):
+                pd.testing.assert_frame_equal(positional[key], expected)
+
+    def test_positional_axis_cannot_silently_enable_filling(self):
+        """An axis string in the original fill slot must surface a migration error."""
+        with self.assertRaisesRegex(TypeError, "parallel_axis by keyword"):
+            pit_robust_betas(
+                self.df_asset_rets, self.df_fact_rets, 63, None, 20, True, "asset"
+            )
+
     def test_basic_functionality(self):
         """Test basic functionality with single factor and multiple assets."""
         results = pit_robust_betas(self.df_asset_rets, self.df_fact_rets, half_life=30)
