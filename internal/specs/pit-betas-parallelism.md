@@ -149,6 +149,11 @@ widths and **11% worse** at production width.
 
 ### Outcome
 
+The positional arguments of `pit_robust_betas` retain their original order
+through `n_jobs`. Pass `parallel_axis`, `blocks_per_worker` and
+`return_hedge_rets_by_fact` by keyword. Callers that supplied an axis string
+immediately after `parallel` must move it to `parallel_axis=`.
+
 Both axes ship. `parallel_axis` selects between them when `parallel=True` and
 defaults to `"date"`. `parallel=False` runs the serial path and ignores the
 argument.

@@ -65,11 +65,12 @@ def pit_robust_betas(
     lambda_: Optional[float] = None,
     min_timestamps: int = 10,
     parallel: bool = False,
-    parallel_axis: Literal["date", "asset"] = "date",
     fill_missing_betas: bool = False,
     rebalance_time_index: Optional[pd.DatetimeIndex] = None,
     progress: bool = False,
     n_jobs: int = -1,
+    *,
+    parallel_axis: Literal["date", "asset"] = "date",
     blocks_per_worker: int = 4,
     return_hedge_rets_by_fact: bool = True,
 ) -> Dict[str, pd.DataFrame]:
@@ -91,6 +92,17 @@ def pit_robust_betas(
             run them serially. Every path pins BLAS to a single thread, which
             makes them bit-identical to each other and reproducible regardless of
             the machine's ambient BLAS thread count. Defaults to False.
+        fill_missing_betas: If True, replaces NaN betas with 1.0 for factor rows where at
+            least one asset has a valid beta. Only assets that have listed as of
+            that date are filled; an asset with no data yet keeps its NaN.
+            Defaults to False.
+        rebalance_time_index: Optional DatetimeIndex specifying when to rebalance hedge ratios.
+            If not provided, uses all timestamps from df_asset_rets.
+        progress: Whether to show a progress bar during simulation. Defaults to False.
+        n_jobs: Number of jobs to run in parallel when ``parallel=True``. Defaults to
+            -1 (use all available cores). Peak memory scales roughly linearly with the
+            worker count, so on wide panels lower ``n_jobs`` (e.g. 6-8) to cap the
+            memory footprint at some throughput cost.
         parallel_axis: Which axis to parallelize over when ``parallel=True``.
             The value is validated on every call, but only takes effect when
             ``parallel=True``; ``parallel=False`` always runs the serial
@@ -116,17 +128,6 @@ def pit_robust_betas(
             implementation (formerly ``_fast_betas``). Those callers now get
             date-axis behavior by default; pass ``parallel_axis="asset"`` to
             restore the prior behavior.
-        fill_missing_betas: If True, replaces NaN betas with 1.0 for factor rows where at
-            least one asset has a valid beta. Only assets that have listed as of
-            that date are filled; an asset with no data yet keeps its NaN.
-            Defaults to False.
-        rebalance_time_index: Optional DatetimeIndex specifying when to rebalance hedge ratios.
-            If not provided, uses all timestamps from df_asset_rets.
-        progress: Whether to show a progress bar during simulation. Defaults to False.
-        n_jobs: Number of jobs to run in parallel when ``parallel=True``. Defaults to
-            -1 (use all available cores). Peak memory scales roughly linearly with the
-            worker count, so on wide panels lower ``n_jobs`` (e.g. 6-8) to cap the
-            memory footprint at some throughput cost.
         blocks_per_worker: Date blocks per worker on the date axis; ignored on the
             asset axis. Over-decomposition evens out the ragged per-date cost --
             a late window is far more expensive than an early one -- at the price
@@ -172,6 +173,10 @@ def pit_robust_betas(
     # Checked whether or not parallel is set: a misspelled axis is a caller
     # error either way, and silently falling back to a default would hide it
     # until someone wondered why the run was not faster.
+    if isinstance(fill_missing_betas, str):
+        raise TypeError(
+            "fill_missing_betas must be a boolean. Pass parallel_axis by keyword."
+        )
     if parallel_axis not in _PARALLEL_AXES:
         raise ValueError(
             f"parallel_axis must be one of {_PARALLEL_AXES}, got {parallel_axis!r}"
